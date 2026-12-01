@@ -1,0 +1,4 @@
+# Seed hubs documented in RailRadar's own API examples.
+# Add more verified station codes to broaden the coverage.
+INDB
+NDLS

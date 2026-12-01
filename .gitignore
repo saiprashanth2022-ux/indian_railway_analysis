@@ -1,0 +1,27 @@
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# API responses and locally downloaded source data are not redistributed.
+data/raw/api/**/*.json
+data/raw/datasets/*
+!data/raw/datasets/README.txt
+
+# Regenerable data and reports
+data/processed/*.csv
+data/processed/*.json
+outputs/charts/*.png
+outputs/reports/*.csv
+outputs/reports/*.json
+# Also ignore raw bundle files directly under the API folder.
+data/raw/api/*.json
