@@ -32,12 +32,22 @@ JOIN train_routes r ON r.station_code = s.station_code
 GROUP BY s.station_code, s.station_name
 ORDER BY trains_serving_station DESC, s.station_name;
 
--- 6. Number of stations by state (only when state is supplied by the source or a verified add-on file).
-SELECT state, COUNT(*) AS station_count
-FROM stations
-WHERE state IS NOT NULL AND BTRIM(state) <> ''
-GROUP BY state
-ORDER BY station_count DESC, state;
+-- 6. Top 10 stations with the highest number of trains.
+
+SELECT
+    s.station_code,
+    s.station_name,
+    COUNT(DISTINCT r.train_number) AS train_count
+FROM stations s
+JOIN train_routes r
+    ON s.station_code = r.station_code
+GROUP BY
+    s.station_code,
+    s.station_name
+ORDER BY
+    train_count DESC,
+    s.station_name
+LIMIT 10;
 
 -- 7. Average, minimum and maximum derived stop counts per train.
 SELECT ROUND(AVG(total_stops)::numeric, 2) AS average_stops,
@@ -124,17 +134,30 @@ SELECT train_number, stop_sequence, station_code,
 FROM train_routes
 ORDER BY train_number, stop_row_number;
 
--- 17. DENSE_RANK states by their number of stations, when state metadata is available.
-WITH state_counts AS (
-    SELECT state, COUNT(*) AS station_count
-    FROM stations
-    WHERE state IS NOT NULL AND BTRIM(state) <> ''
-    GROUP BY state
+-- 17. Rank stations by the number of trains serving them.
+
+WITH station_counts AS (
+    SELECT
+        s.station_code,
+        s.station_name,
+        COUNT(DISTINCT r.train_number) AS train_count
+    FROM stations s
+    JOIN train_routes r
+        ON s.station_code = r.station_code
+    GROUP BY
+        s.station_code,
+        s.station_name
 )
-SELECT state, station_count,
-       DENSE_RANK() OVER (ORDER BY station_count DESC) AS state_rank
-FROM state_counts
-ORDER BY state_rank, state;
+SELECT
+    station_code,
+    station_name,
+    train_count,
+    DENSE_RANK() OVER (
+        ORDER BY train_count DESC
+    ) AS station_rank
+FROM station_counts
+ORDER BY station_rank, station_name
+LIMIT 10;
 
 -- 18. CTE: trains whose route distance is above the dataset average.
 WITH distance_baseline AS (
@@ -159,27 +182,34 @@ LEFT JOIN stations dst ON dst.station_code = t.destination_station_code
 GROUP BY src.city, dst.city
 ORDER BY train_count DESC, source_city, destination_city;
 
--- 20. Distinct trains serving stations in each state (when state data exists).
--- A train may appear in more than one state because its route can cross state borders.
-SELECT s.state,
-       COUNT(DISTINCT r.train_number) AS trains_serving_state,
-       COUNT(DISTINCT s.station_code) AS stations_in_state
-FROM stations s
-JOIN train_routes r ON r.station_code = s.station_code
-WHERE s.state IS NOT NULL AND BTRIM(s.state) <> ''
-GROUP BY s.state
-ORDER BY trains_serving_state DESC, s.state;
+-- 20. Top 10 trains serving the highest number of distinct stations.
 
--- 21. Find trains that run from one selected station to another in route order.
--- Change both station codes to codes present in your extracted dataset.
-SELECT DISTINCT t.train_number, t.train_name,
-       start_station.station_code AS from_station,
-       end_station.station_code AS to_station
+SELECT
+    t.train_number,
+    t.train_name,
+    COUNT(DISTINCT r.station_code) AS station_count
+FROM trains t
+JOIN train_routes r
+    ON t.train_number = r.train_number
+GROUP BY
+    t.train_number,
+    t.train_name
+ORDER BY station_count DESC
+LIMIT 10;
+
+-- 21. Find trains running from Indore Jn to Lakshmibai Ngr.
+
+SELECT DISTINCT
+    t.train_number,
+    t.train_name,
+    start_station.station_code AS from_station,
+    end_station.station_code AS to_station
 FROM train_routes start_station
 JOIN train_routes end_station
-  ON end_station.train_number = start_station.train_number
- AND end_station.stop_sequence > start_station.stop_sequence
-JOIN trains t ON t.train_number = start_station.train_number
+    ON end_station.train_number = start_station.train_number
+    AND end_station.stop_sequence > start_station.stop_sequence
+JOIN trains t
+    ON t.train_number = start_station.train_number
 WHERE start_station.station_code = 'INDB'
-  AND end_station.station_code = 'NDLS'
+  AND end_station.station_code = 'LMNR'
 ORDER BY t.train_number;
